@@ -1,0 +1,8 @@
+[build]
+  # Comando de construcción simple, ya que el cliente es estático (si index.html está en la raíz)
+  # Si usas una carpeta 'docs' o 'public' para el cliente, ajusta 'publish'.
+  command = "echo 'Netlify build complete'" 
+  publish = "." # Asume que el index.html está en el root del repo
+
+[functions]
+  directory = "functions" # Indica a Netlify que busque el código de las funciones aquí

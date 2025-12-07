@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SFC Multi-Player Quiz Challenge</title>
+    <style>
+        :root {
+            --color-bg: #1e1e1e;
+            --color-card: #2a2a2a;
+            --color-text: #f0f0f0;
+            --color-accent: #007bff;
+            --color-correct: #28a745; /* Verde */
+            --color-selected: #ffc107; /* Amarillo */
+            --color-incorrect: #dc3545; /* Rojo */
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--color-bg);
+            color: var(--color-text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            transition: background-color 0.5s;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 600px;
+            padding: 25px;
+            background-color: var(--color-card);
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            transition: all 0.5s ease-in-out;
+        }
+
+        h1 {
+            color: var(--color-accent);
+            margin-bottom: 20px;
+        }
+
+        #quiz-header-image {
+            width: 100%;
+            max-height: 150px;
+            object-fit: cover;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        /* Controles de Entrada */
+        input[type="text"] {
+            width: 80%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 2px solid var(--color-accent);
+            border-radius: 8px;
+            background-color: var(--color-bg);
+            color: var(--color-text);
+            font-size: 1em;
+            text-align: center;
+        }
+
+        button {
+            background-color: var(--color-accent);
+            color: white;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        /* Contenedor de Preguntas */
+        #quiz-container {
+            display: none;
+            text-align: left;
+        }
+
+        #progress-bar {
+            height: 10px;
+            background-color: #444;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+
+        #progress-indicator {
+            height: 100%;
+            width: 0%;
+            background-color: var(--color-correct);
+            border-radius: 5px;
+            transition: width 0.4s ease-in-out;
+        }
+
+        .question-text {
+            font-size: 1.3em;
+            margin-bottom: 20px;
+            min-height: 70px; /* Evita que la tarjeta salte */
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .option-button {
+            background-color: #444;
+            color: var(--color-text);
+            padding: 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.2s;
+            border: 2px solid transparent;
+            word-wrap: break-word;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .option-button:hover:not(.disabled) {
+            background-color: #555;
+            transform: translateY(-2px);
+        }
+
+        /* Estilos de Estado */
+        .option-button.selected {
+            background-color: var(--color-selected);
+            color: var(--color-card);
+        }
+
+        .option-button.correct {
+            background-color: var(--color-correct);
+            color: white;
+            transform: scale(1.05);
+        }
+
+        .option-button.incorrect {
+            background-color: var(--color-incorrect);
+            color: white;
+        }
+
+        .disabled {
+            pointer-events: none;
+            opacity: 0.6;
+        }
+
+        #explanation {
+            margin-top: 15px;
+            padding: 10px;
+            background-color: #333;
+            border-radius: 5px;
+            min-height: 20px;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+
+        /* Ranking */
+        #ranking-container {
+            display: none;
+            text-align: left;
+        }
+
+        .ranking-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #444;
+            font-size: 1.1em;
+        }
+
+        .ranking-item:last-child {
+            border-bottom: none;
+        }
+
+        .ranking-item.is-me {
+            font-weight: bold;
+            color: var(--color-selected);
+            background-color: #383838;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <audio id="quiz-music" loop autoplay src="musica_fondo.mp3"></audio>
+
+    <div class="container">
+        <h1>SFC Quiz Challenge</h1>
+        <img id="quiz-header-image" src="imagen_principal.jpg" alt="Decorative quiz image">
+
+        <p style="font-size: 0.8em; color: #aaa;">
+            **IMPORTANTE:** Reemplaza 'URL_DEL_SERVERLESS_FUNCTION' en el código JS.
+        </p>
+
+        <div id="start-screen">
+            <h2>¡Bienvenido!</h2>
+            <input type="text" id="player-name" placeholder="Tu Nombre de Jugador" required>
+            <input type="text" id="room-pin" placeholder="PIN de Sala (e.g., 1234)" value="1234" required>
+            <button id="join-button">Unirse al Quiz</button>
+            <p id="start-message" style="color: var(--color-incorrect); margin-top: 10px;"></p>
+        </div>
+
+        <div id="quiz-container">
+            <p>Pregunta <span id="current-q">1</span> de 7</p>
+            <div id="progress-bar"><div id="progress-indicator"></div></div>
+            <div class="question-text" id="question"></div>
+            <div class="options-grid" id="options">
+                </div>
+            <div id="explanation"></div>
+            <button id="next-button" style="margin-top: 20px; display: none;">Siguiente Pregunta</button>
+            <p style="margin-top: 15px;">Tiempo de Respuesta: <span id="timer">0.0</span>s</p>
+        </div>
+
+        <div id="ranking-container">
+            <h2>Resultados Finales</h2>
+            <p>Tu Puntuación Final: <span id="final-score" style="color: var(--color-selected); font-weight: bold;"></span></p>
+            <h3>Ranking de la Sala</h3>
+            <div id="ranking-list">
+                </div>
+        </div>
+    </div>
+
+    <script>
+        // 1. 🌐 Requisitos de Arquitectura y Conexión
+        // *****************************************************************
+        // REEMPLAZA ESTA URL CON LA URL BASE DE TU FUNCIÓN DE NETLIFY:
+        const SERVER_URL = 'URL_DEL_SERVERLESS_FUNCTION';
+        // Ejemplo: const SERVER_URL = 'https://nombredetusitio.netlify.app/.netlify/functions';
+        // *****************************************************************
+
+        // 5. 📊 Datos del Quiz
+        const quizData = [
+            {
+                pregunta: "What is the main value-added service that differentiates SFC Südamerikanische Frucht-Compagnie GmbH in the fruit logistics market?",
+                opciones: ["Customs management...", "Customized ripening services (Reiferei) for tropical fruits.", "Production and packaging...", "Offering international cargo insurance..."],
+                respuestaCorrectaIndex: 1,
+                explicacion: "Controlled ripening ('Reiferei') is SFC's key value-added service, ensuring optimal fruit quality upon arrival."
+            },
+            {
+                pregunta: "Which main fruit is the focus of SFC's specialized logistical services and ripening expertise?",
+                opciones: ["Apples", "Bananas and pineapples", "Berries", "Grapes"],
+                respuestaCorrectaIndex: 1,
+                explicacion: "SFC specializes in the logistics, ripening, and distribution of tropical fruits, primarily Bananas and Pineapples."
+            },
+            {
+                pregunta: "In which German city are SFC's main ripening and logistics centers located?",
+                opciones: ["Berlin", "Munich", "Hamburg", "Frankfurt"],
+                respuestaCorrectaIndex: 2,
+                explicacion: "SFC's operations are strategically located in the port city of Hamburg, a major hub for fruit imports."
+            },
+            {
+                pregunta: "¿Qué significa 'SFC' en el nombre completo de la empresa?",
+                opciones: ["South Fruit Company", "Südamerikanische Frucht-Compagnie", "Special Food Chain", "Sustainable Fruit Certification"],
+                respuestaCorrectaIndex: 1,
+                explicacion: "SFC stands for 'Südamerikanische Frucht-Compagnie' (South American Fruit Company)."
+            },
+            {
+                pregunta: "What is the main challenge SFC addresses with its cold chain and ripening management?",
+                opciones: ["Ensuring year-round supply for local markets.", "Preventing fruit spoilage and ensuring perfect ripeness at the point of sale.", "Complying with organic food certifications.", "Managing customs clearances for non-EU imports."],
+                respuestaCorrectaIndex: 1,
+                explicacion: "The primary goal is to maintain the fruit's integrity through the cold chain and control the ripening process (Reiferei) to deliver perfect quality."
+            },
+            {
+                pregunta: "Which type of transportation is SFC most reliant on for initial import of tropical fruits?",
+                opciones: ["Air Freight", "Road Transport", "Rail Transport", "Sea Freight (Containers)"],
+                respuestaCorrectaIndex: 3,
+                explicacion: "The vast majority of tropical fruit imports rely on large-scale sea freight via refrigerated containers."
+            },
+            {
+                pregunta: "What is the maximum bonus score (velocity points) a player can earn for a quick correct answer?",
+                opciones: ["500 points", "1000 points", "200 points", "0 points (only base score)"],
+                respuestaCorrectaIndex: 2,
+                explicacion: "The scoring rule implemented in the server is 1000 base points + a maximum of 200 velocity points."
+            }
+        ];
+
+        // Variables de Estado del Juego
+        let currentQuestionIndex = 0;
+        let totalScore = 0;
+        let startTime = 0;
+        let playerName = '';
+        let roomPin = '';
+        const TOTAL_QUESTIONS = quizData.length;
+
+        // Elementos del DOM
+        const startScreen = document.getElementById('start-screen');
+        const quizContainer = document.getElementById('quiz-container');
+        const rankingContainer = document.getElementById('ranking-container');
+        const questionElement = document.getElementById('question');
+        const optionsContainer = document.getElementById('options');
+        const nextButton = document.getElementById('next-button');
+        const joinButton = document.getElementById('join-button');
+        const explanationElement = document.getElementById('explanation');
+        const currentQElement = document.getElementById('current-q');
+        const progressIndicator = document.getElementById('progress-indicator');
+        const timerElement = document.getElementById('timer');
+        const finalScoreElement = document.getElementById('final-score');
+        const rankingListElement = document.getElementById('ranking-list');
+        const startMessage = document.getElementById('start-message');
+
+        // Función de utilidad para llamadas API
+        async function apiCall(endpoint, method = 'GET', data = null) {
+            const url = `${SERVER_URL}/${endpoint}`;
+            try {
+                const options = {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                };
+                if (data) {
+                    options.body = JSON.stringify(data);
+                }
+
+                const response = await fetch(url, options);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return await response.json();
+            } catch (error) {
+                console.error(`Error en ${endpoint}:`, error);
+                startMessage.textContent = `Error de conexión con el servidor. Revisa la URL. (${endpoint})`;
+                return null;
+            }
+        }
+
+        // --- Lógica del Juego ---
+
+        joinButton.addEventListener('click', async () => {
+            playerName = document.getElementById('player-name').value.trim();
+            roomPin = document.getElementById('room-pin').value.trim();
+
+            if (!playerName || !roomPin) {
+                startMessage.textContent = 'Por favor, ingresa tu Nombre y el PIN.';
+                return;
+            }
+
+            // 1. Iniciar Sesión en el Servidor (Endpoint /start)
+            const result = await apiCall('score_manager/start', 'POST', { name: playerName, pin: roomPin });
+
+            if (result && result.message === 'Session initialized or joined.') {
+                startScreen.style.display = 'none';
+                quizContainer.style.display = 'block';
+                startMessage.textContent = '';
+                loadQuestion();
+            } else if (result) {
+                 startMessage.textContent = result.message; // Mostrar error del servidor si existe
+            }
+        });
+
+        nextButton.addEventListener('click', () => {
+            currentQuestionIndex++;
+            nextButton.style.display = 'none';
+            explanationElement.style.opacity = 0;
+
+            if (currentQuestionIndex < TOTAL_QUESTIONS) {
+                loadQuestion();
+            } else {
+                finishQuiz();
+            }
+        });
+
+        // Temporizador para la velocidad
+        let timerInterval;
+        let timeTaken = 0;
+
+        function startTimer() {
+            startTime = Date.now();
+            timerInterval = setInterval(() => {
+                timeTaken = (Date.now() - startTime) / 1000;
+                timerElement.textContent = timeTaken.toFixed(1);
+            }, 100);
+        }
+
+        function stopTimer() {
+            clearInterval(timerInterval);
+            return timeTaken;
+        }
+
+        function loadQuestion() {
+            if (currentQuestionIndex >= TOTAL_QUESTIONS) return;
+
+            const q = quizData[currentQuestionIndex];
+            
+            // Actualizar HUD
+            currentQElement.textContent = currentQuestionIndex + 1;
+            const progress = ((currentQuestionIndex) / TOTAL_QUESTIONS) * 100;
+            progressIndicator.style.width = `${progress}%`;
+            
+            questionElement.textContent = q.pregunta;
+            optionsContainer.innerHTML = '';
+            
+            q.opciones.forEach((option, index) => {
+                const button = document.createElement('div');
+                button.classList.add('option-button');
+                button.textContent = option;
+                button.setAttribute('data-index', index);
+                button.addEventListener('click', () => handleAnswer(index, q));
+                optionsContainer.appendChild(button);
+            });
+
+            startTimer();
+        }
+
+        function handleAnswer(selectedIndex, question) {
+            const time = stopTimer();
+            
+            // Deshabilitar todas las opciones
+            const optionButtons = document.querySelectorAll('.option-button');
+            optionButtons.forEach(btn => btn.classList.add('disabled'));
+
+            const isCorrect = selectedIndex === question.respuestaCorrectaIndex;
+
+            // Marcar la seleccionada
+            const selectedButton = optionsContainer.querySelector(`[data-index="${selectedIndex}"]`);
+            selectedButton.classList.add('selected');
+            
+            // Marcar la respuesta correcta (verde)
+            const correctButton = optionsContainer.querySelector(`[data-index="${question.respuestaCorrectaIndex}"]`);
+            correctButton.classList.add('correct');
+            
+            if (isCorrect) {
+                // Cálculo de Puntuación Local (Solo para mostrar, el Servidor lo recalcula)
+                // 1000 base + bono de velocidad (máx 200 por menos de 3s)
+                const BASE_SCORE = 1000;
+                const MAX_VELOCITY_BONUS = 200;
+                // Bono = MAX_VELOCITY_BONUS * (1 - (tiempo / 10s)), mínimo 0.0, máximo 1.0
+                const normalizedTime = Math.min(time, 10) / 10;
+                const velocityFactor = Math.max(0, 1 - normalizedTime); 
+                const velocityBonus = Math.floor(MAX_VELOCITY_BONUS * velocityFactor);
+                
+                const scoreForQ = BASE_SCORE + velocityBonus;
+                totalScore += scoreForQ;
+            } else {
+                selectedButton.classList.remove('selected');
+                selectedButton.classList.add('incorrect');
+            }
+
+            // Mostrar explicación
+            explanationElement.textContent = question.explicacion;
+            explanationElement.style.opacity = 1;
+            
+            // Mostrar botón Siguiente
+            nextButton.style.display = 'block';
+        }
+
+        async function finishQuiz() {
+            quizContainer.style.display = 'none';
+            finalScoreElement.textContent = totalScore;
+            
+            // 2. Enviar Puntuación al Servidor (Endpoint /submit_score)
+            const submitResult = await apiCall('score_manager/submit_score', 'POST', {
+                pin: roomPin,
+                name: playerName,
+                score: totalScore
+            });
+
+            if (submitResult && submitResult.success) {
+                // 3. Obtener Ranking (Endpoint /ranking)
+                const rankingResult = await apiCall('score_manager/ranking', 'POST', { pin: roomPin });
+                
+                if (rankingResult && rankingResult.ranking) {
+                    displayRanking(rankingResult.ranking);
+                }
+            } else {
+                rankingListElement.innerHTML = `<p style="color: var(--color-incorrect);">Error al enviar la puntuación. Inténtalo de nuevo.</p>`;
+            }
+            
+            rankingContainer.style.display = 'block';
+        }
+
+        function displayRanking(ranking) {
+            rankingListElement.innerHTML = '';
+            ranking.forEach((player, index) => {
+                const item = document.createElement('div');
+                item.classList.add('ranking-item');
+                if (player.name === playerName) {
+                    item.classList.add('is-me');
+                }
+                item.innerHTML = `
+                    <span>#${index + 1} - ${player.name}</span>
+                    <span>${player.score} puntos</span>
+                `;
+                rankingListElement.appendChild(item);
+            });
+        }
+    </script>
+</body>
+</html>
